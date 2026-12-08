@@ -33,7 +33,7 @@
 要求：Windows + Node.js 18+。其他平台未验证。
 
 ```powershell
-git clone <PUBLIC_REPOSITORY_URL>
+git clone https://github.com/deneb-mao/trae-cn-local-plugins-path.git
 cd trae-cn-local-plugins-path
 
 # 只读检查；退出码 1 可能表示“尚未应用”，不一定是故障

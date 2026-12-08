@@ -16,7 +16,7 @@ node --version
 ## 2. 获取代码
 
 ```powershell
-git clone <PUBLIC_REPOSITORY_URL>
+git clone https://github.com/deneb-mao/trae-cn-local-plugins-path.git
 Set-Location .\trae-cn-local-plugins-path
 ```
 
