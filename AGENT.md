@@ -25,7 +25,7 @@ node --version
 - 再次检查常见安装目录和正在运行的 Trae 进程路径。
 - 无法唯一确认时，列出候选并询问用户，禁止猜测。
 
-`resources\app` 必须直接包含 `package.json`。读取并记录其中的 `version`，不要只根据安装目录名判断版本。
+`resources\app` 必须直接包含 `package.json`。版本要读两处并分别记录：`product.json` 的 `appVersion` 是 Trae 应用版本（本机已验证为 3.4.30），`package.json` 的 `version` 是 VS Code 基座版本（本机为 1.107.1）。不要把二者混用，也不要只根据安装目录名判断版本。
 
 ## 2. 只读体检
 

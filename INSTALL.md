@@ -64,7 +64,7 @@ node .\trae-host-patch.mjs --dry
 
 ## 5. 应用补丁
 
-已知 1.107.1 文件直接执行：
+已验证环境为 Trae CN 应用版本 3.4.30（`product.json.appVersion`；VS Code 基座 `package.json.version` 为 1.107.1），对应文件直接执行：
 
 ```powershell
 node .\trae-host-patch.mjs
