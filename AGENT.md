@@ -12,6 +12,12 @@
 6. 若需要写入真实 Trae 安装目录而权限不足，停止并把失败命令、完整错误和需要人工执行的步骤交给用户。
 7. 不把 `--allow-unknown` 当作“升级后无脑继续”的开关；必须先完成第 3 步的结构核对。
 
+v1.1.0 起存在两层补丁，执行器会自动发现并处理 `patches/*.patch.json`：
+- L1 `registry-whitelist.patch.json`：追加自定义 registry 到前端 `LOCAL_INSTALL_PLUGIN_REGISTRIES` 白名单 Set
+- L2 `local-plugins-merge.patch.json`：合并函数回填本地独有插件
+
+两层同时应用才算完整；只应用一层会导致插件仍被 UI 过滤掉。
+
 ## 1. 确认环境
 
 ```powershell

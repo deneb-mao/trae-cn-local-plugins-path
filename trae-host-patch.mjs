@@ -97,14 +97,19 @@ try {
   console.error(`读取补丁包失败：${patchFile}：${e.message}`);
   process.exit(1);
 }
+// 支持的 operation/rollback 对
+const OPS = {
+  "append-missing-local-installations-before-return": "remove-recognized-local-installations-backfill",
+  "append-registry-to-whitelist": "remove-registry-from-whitelist",
+};
 if (patch.schemaVersion !== 1
-  || patch.operation !== "append-missing-local-installations-before-return"
-  || patch.rollback !== "remove-recognized-local-installations-backfill"
+  || !OPS[patch.operation] || OPS[patch.operation] !== patch.rollback
   || !Array.isArray(patch.targets) || patch.targets.length === 0) {
   console.error(`补丁包版本、operation/rollback 或 targets 不受本执行器支持：${patchFile}`);
   process.exit(1);
 }
 const isSha256 = (value) => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+const isWhitelistOp = patch.operation === "append-registry-to-whitelist";
 for (const target of patch.targets) {
   if (!target || typeof target.id !== "string" || typeof target.packageDir !== "string"
     || path.isAbsolute(target.packageDir)
@@ -115,6 +120,13 @@ for (const target of patch.targets) {
         || !target.known.patchedVariants.every(isSha256)))) {
     console.error(`补丁包 target 的 known 指纹字段不合法：${patchFile}`);
     process.exit(1);
+  }
+  if (isWhitelistOp) {
+    if (typeof target.findPattern !== "string" || !target.findPattern
+      || !Array.isArray(target.appendRegistries) || target.appendRegistries.length === 0) {
+      console.error(`whitelist 补丁 target 需提供 findPattern（字符串片段）与 appendRegistries（非空数组）：${patchFile}`);
+      process.exit(1);
+    }
   }
   const normalizedPackageDir = path.normalize(target.packageDir);
   if (normalizedPackageDir === ".." || normalizedPackageDir.startsWith(`..${path.sep}`)) {
@@ -145,6 +157,12 @@ try {
 console.log(`Trae ${traeVersion || "<未知版本>"} · app=${appDir}`);
 console.log(`补丁包：${patch.id}@${patch.version}（${patchFile}）`);
 console.log(`模式：${ROLLBACK ? "撤销" : "应用"} · ${CHECK ? "--check 只读" : DRY ? "--dry 预览" : "写盘"}`);
+
+// whitelist 补丁走专用 handler，不走下面的 merge target 循环
+if (isWhitelistOp) {
+  handleWhitelistPatch(patch);
+  process.exit();
+}
 
 for (const target of TARGETS) {
   console.log(`\n[${target.id}]`);
@@ -269,6 +287,123 @@ if (hardErrors) {
 }
 
 process.exitCode = hardErrors || (CHECK && drift) ? 1 : 0;
+
+// ─── append-registry-to-whitelist 处理 ───────────────────────────────
+// 目标：把 findPattern 里的 Set("trae-remote-official","trae-code-official","trae-user-upload")
+//      改成追加了 appendRegistries 的同 Set 字面量。
+function handleWhitelistPatch(patchJson) {
+  const isSha256 = (v) => /^[a-f0-9]{64}$/i.test(v || "");
+  let drift = 0, changedNow = 0, hardErrors = 0;
+
+  for (const target of patchJson.targets) {
+    console.log(`\n[${target.id}]`);
+    const dist = path.join(appDir, target.packageDir);
+    if (!fs.existsSync(dist)) { console.log(`跳过：不存在 ${dist}`); continue; }
+
+    const files = fs.readdirSync(dist).filter((f) => f.endsWith(".mjs"));
+    if (files.length === 0) { hardErrors++; console.log(`未找到 .mjs`); continue; }
+
+    // 用正则找 Set 字面量，findPattern 形如 new Set(["a","b","c"])，
+    // 把 findPattern 里 "new Set([\"...\"])" 拆出 keys 部分，构造可匹配已追加状态的正则。
+    const m = target.findPattern.match(/^new Set\(\[([^\]]+)\]\)$/);
+    if (!m) { hardErrors++; console.log("findPattern 必须是 new Set([...]) 格式"); continue; }
+    const baseKeys = m[1]; // 如 "\"trae-remote-official\",\"trae-code-official\",\"trae-user-upload\""
+    const re = new RegExp(`new Set\\(\\[([^\\]]+)\\]\\)`);
+
+    const hits = [];
+    for (const file of files) {
+      const full = path.join(dist, file);
+      const content = fs.readFileSync(full, "utf8");
+      let idx = -1;
+      while ((idx = content.indexOf("new Set([", idx + 1)) !== -1) {
+        // 尝试从 idx 匹配 Set 字面量
+        const testContent = content.substring(idx);
+        const setMatch = testContent.match(/^new Set\(\[([^\]]+)\]\)/);
+        if (!setMatch) continue;
+        const inner = setMatch[1];
+        // 只要 inner 包含 baseKeys 的全部（顺序无关），就算命中
+        const allBase = baseKeys.split(",").every((k) => inner.includes(k.trim()));
+        if (allBase) { hits.push({ file, full, content, setStart: idx, setMatch }); break; }
+      }
+    }
+    if (hits.length !== 1) {
+      hardErrors++;
+      console.log(`findPattern 命中 ${hits.length} 个文件，期望 1 个；跳过。`);
+      continue;
+    }
+
+    const { file, full, content, setStart, setMatch } = hits[0];
+    const sha = (() => { try { return sha256(fs.readFileSync(full)).toLowerCase(); } catch { return ""; } })();
+    const accepted = [target.known.original, target.known.patched, ...(target.known.patchedVariants || [])].map((s) => s.toLowerCase());
+
+    const fullSet = setMatch[0];
+    const innerList = setMatch[1];
+    const alreadyHas = target.appendRegistries.filter((r) => innerList.includes(`"${r}"`));
+    const missing = target.appendRegistries.filter((r) => !alreadyHas.includes(r));
+
+    console.log(`文件：${path.join(target.packageDir, file)}`);
+    console.log(`SHA256：${sha || "<读取失败>"}（${accepted.includes(sha) ? "匹配已知" : "未知文件指纹"}）`);
+    console.log(`原始 Set 片段：${fullSet.substring(0, 80)}${fullSet.length > 80 ? "…" : ""}`);
+    console.log(`要追加的 registries：[${target.appendRegistries.join(", ")}]`);
+    console.log(`状态：当前已含 [${alreadyHas.join(",") || "无"}]，缺 [${missing.join(",") || "无"}]`);
+
+    if (missing.length === 0 && sha.toLowerCase() === target.known.patched.toLowerCase()) {
+      console.log(`已包含所有追加 registries（${target.appendRegistries.length} 个），无需修改。`);
+      continue;
+    }
+    if (missing.length === 0) {
+      // registry 已全追加，只是 sha 变了——也认为已应用
+      console.log(`所有追加 registries 已就位（sha 漂移，视为已应用），无需修改。`);
+      continue;
+    }
+    drift++;
+
+    if (CHECK || DRY) {
+      console.log(CHECK ? "--check 只读，待应用。" : "--dry 预览，待应用。");
+      continue;
+    }
+
+    if (!ROLLBACK) {
+      // 在 innerList 末尾追加缺失的 registry
+      const extra = missing.map((r) => `"${r}"`).join(",");
+      const newSetInner = innerList + "," + extra;
+      const newFullSet = `new Set([${newSetInner}])`;
+      const modified = content.substring(0, setStart) + newFullSet + content.substring(setStart + fullSet.length);
+      try {
+        const node = spawnSync(process.execPath, ["--check", full], { encoding: "utf8" });
+        if (node.status !== 0 && !(node.stderr || node.stdout || "").includes("SyntaxError")) {
+          hardErrors++;
+          console.log(`node --check 可能有语法问题：${(node.stderr || "").split("\n")[0]}`);
+          continue;
+        }
+      } catch { /* 忽略 */ }
+      const backup = `${full}.bak-trae-patch-regwhitelist-${Date.now()}`;
+      fs.copyFileSync(full, backup);
+      fs.writeFileSync(full, modified);
+      const newSha = sha256(fs.readFileSync(full)).toLowerCase();
+      changedNow++;
+      console.log(`已追加 ${missing.length} 个注册名；备份=${path.basename(backup)}；SHA256=${newSha.substring(0, 16)}…`);
+    } else {
+      // 撤销：从 innerList 里去掉每个追加的 registry
+      let newInner = innerList;
+      for (const reg of target.appendRegistries) {
+        newInner = newInner.replace(`,?"${reg}"`, "").replace(`"${reg}",`, "");
+      }
+      const newFullSet = `new Set([${newInner}])`;
+      const modified = content.substring(0, setStart) + newFullSet + content.substring(setStart + fullSet.length);
+      try { spawnSync(process.execPath, ["--check", full], { encoding: "utf8" }); } catch { /* 忽略 */ }
+      const backup = `${full}.bak-trae-patch-regwhitelist-rollback-${Date.now()}`;
+      fs.copyFileSync(full, backup);
+      fs.writeFileSync(full, modified);
+      changedNow++;
+      console.log(`已移除 ${target.appendRegistries.length} 个注册名；备份=${path.basename(backup)}`);
+    }
+  }
+
+  console.log(`\n汇总：待${ROLLBACK ? "撤销" : "应用"} ${drift} 处，本次变更 ${changedNow} 处，硬错误 ${hardErrors} 处。`);
+  if (drift === 0) console.log(ROLLBACK ? "所有白名单补丁均未应用。" : "所有白名单补丁均已就位。");
+  process.exitCode = hardErrors || (CHECK && drift) ? 1 : 0;
+}
 
 function resolveAppDir(explicit) {
   const candidates = [

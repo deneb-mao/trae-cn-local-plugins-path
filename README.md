@@ -11,9 +11,16 @@
 
 ## 它解决什么问题
 
-已验证的 Trae CN 3.4.30 中，插件合并函数先以本地安装列表建立索引，再遍历云端目录生成结果。云端项缺少 `marketplacePluginId` 时会被跳过，而最终结果又只来自这次云端遍历，因此云端目录中不存在的本地独有插件不会进入返回值。
+Trae CN 插件市场/管理页显示本地插件的链路存在**两层硬编码白名单**，非官方 registry 名会被区别对待甚至完全过滤：
 
-本补丁在合并结果返回前，将结果 Map 中尚不存在的本地安装项按原插件 key 补入，使它们有机会继续进入市场和管理页的后续流程。
+| 层级 | 机制 | 原始逻辑 | 补丁 |
+|---|---|---|---|
+| L1 | Registry 白名单 Set | `LOCAL_INSTALL_PLUGIN_REGISTRIES = Set(["trae-remote-official","trae-code-official","trae-user-upload"])` | ✅ `patches/registry-whitelist.patch.json` 追加自定义 registry 名 |
+| L2 | 合并回填 | 云端目录不存在的本地独有插件在合并时被丢弃 | ✅ `patches/local-plugins-merge.patch.json` 在合并返回前回填 |
+
+**v1.0.x 缺陷**：只修了 L2，漏掉 L1。导致合并函数虽能回填本地插件，但前端仍因 registry 不在白名单而把它们标记为 `sourceType: "user"` 而非 `"marketplace"`，最终 UI 过滤掉。
+
+**v1.1.0 完整修复**：两层补丁同时应用，Trae CN 3.4.32 + VS Code base 1.107.1 验证通过。
 
 **本项目只修复前端合并与显示，不是完整的插件安装器，也不替代插件自身的角色派发和 hooks 机制。** 以 mmsuite 为例，它自带角色提示词和 hooks 配置，完整安装流程还会注册插件并同步 `skills/`、`agents/`、`hooks/` 等资源；其编排器也可以读取角色文件并通过通用代理执行任务。但“角色文件已同步”不等于 Trae 已把每个角色注册为原生 `subagent_type`，“存在 hooks 配置”也不等于当前 Trae 会自动加载执行。插件注册、技能投影、原生 Agent 类型、hooks 触发是不同层次，需在对应 Trae 版本的新会话中分别验证。
 
@@ -27,7 +34,7 @@
 - 未知文件指纹默认拒绝写入；零匹配、多匹配或结构变化时停止。
 - 不分发、不覆盖 Trae 的完整安装包，不上传任何 Trae 专有文件。
 
-当前补丁包：`patches/local-plugins-merge.patch.json`。
+当前补丁包：`patches/registry-whitelist.patch.json`（L1）+ `patches/local-plugins-merge.patch.json`（L2）。
 
 ## 快速开始
 
@@ -86,7 +93,8 @@ node .\trae-host-patch.mjs
 trae-cn-local-plugins-path/
   trae-host-patch.mjs
   patches/
-    local-plugins-merge.patch.json
+    registry-whitelist.patch.json      # L1 registry 白名单追加
+    local-plugins-merge.patch.json     # L2 合并回填
   tests/
     test_host_patch.py
   AGENT.md

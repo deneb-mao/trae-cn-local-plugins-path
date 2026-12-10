@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "registry-whitelist",
+  "version": "1.0.0",
+  "operation": "append-registry-to-whitelist",
+  "rollback": "remove-registry-from-whitelist",
+  "targets": [
+    {
+      "id": "solo-lite",
+      "packageDir": "node_modules/@byted-icube/solo-lite/dist",
+      "findPattern": "new Set([\"trae-remote-official\",\"trae-code-official\",\"trae-user-upload\"])",
+      "appendRegistries": ["mm-plugins"],
+      "known": {
+        "original": "eb86bec92efc694b31193c392bbcb9176255dd3e86490ac857310022f3e29ef3",
+        "patched": "68087f603fd995e33d2c6a052818775c26b6eab1085dd3f0460f06bb95ca5355"
+      }
+    },
+    {
+      "id": "ai-modules-chat",
+      "packageDir": "node_modules/@byted-icube/ai-modules-chat/dist",
+      "findPattern": "new Set([\"trae-remote-official\",\"trae-code-official\",\"trae-user-upload\"])",
+      "appendRegistries": ["mm-plugins"],
+      "known": {
+        "original": "88499037b765603f53cc64a2a93aec7d91218a47c07a1bbf900896b76cc31e04",
+        "patched": "9033caf240b1eabc58aa295bb9aa64ee83e6ca1d104f6bf4356a4eba893fb16a"
+      }
+    }
+  ]
+}
