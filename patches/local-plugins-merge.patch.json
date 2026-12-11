@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "trae-local-plugins-merge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "保留 Trae 插件合并结果中云端目录不存在的本地安装项，避免 mm-plugins 三插件被市场/管理页过滤。",
   "verifiedTraeVersion": "1.107.1",
   "operation": "append-missing-local-installations-before-return",
@@ -11,22 +11,16 @@
       "id": "solo-lite",
       "packageDir": "node_modules/@byted-icube/solo-lite/dist",
       "known": {
-        "original": "6ce0e449136b34d9747ef570a72e4eb7fd1dcbb0b6b6f718a143d142afd23d86",
-        "patched": "7c00cba1b7a6d917da841f4a8d37364c81edaa2f1cbaa530053393c593295b6e",
-        "patchedVariants": [
-          "9cf1ca6476dc2d0d6e219d6cdd94b327ee9dcb6ccf37561b7db3e42c570de116"
-        ]
+        "original": "5d86f419357bb4abe673ad21152034bb72201461c232009a0be57df80a87c0f6",
+        "patched": "d88ba6e5408360b311706cfade58f5214e8cd9d08d2e754052ebcbbe2cd5b604"
       }
     },
     {
       "id": "ai-modules-chat",
       "packageDir": "node_modules/@byted-icube/ai-modules-chat/dist",
       "known": {
-        "original": "26f8fd7df80cddcd1d3736427d5e1ee00b3d8eee49b3fac8f0c45ac7c6906cba",
-        "patched": "ecad36d5877e6b1c87c42e55ccae000bf439d6a2e14b874111c6eb56a7c27ea0",
-        "patchedVariants": [
-          "0dc2dd7f3cb5efa5b166ec04b11d41b4ed749fff54429549492f4d5d3c4cb8aa"
-        ]
+        "original": "b46429bf257ee231f302dae8cfe741b7a162121784ae9d9e199b84b0e3948322",
+        "patched": "88499037b765603f53cc64a2a93aec7d91218a47c07a1bbf900896b76cc31e04"
       }
     }
   ]

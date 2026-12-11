@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "registry-whitelist",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "description": "追加自定义 registry 到 LOCAL_INSTALL_PLUGIN_REGISTRIES 白名单 Set，使非官方 registry 插件被识别为 marketplace 级。",
+  "verifiedTraeVersion": "1.107.1",
   "operation": "append-registry-to-whitelist",
   "rollback": "remove-registry-from-whitelist",
   "targets": [
@@ -11,8 +13,8 @@
       "findPattern": "new Set([\"trae-remote-official\",\"trae-code-official\",\"trae-user-upload\"])",
       "appendRegistries": ["mm-plugins"],
       "known": {
-        "original": "eb86bec92efc694b31193c392bbcb9176255dd3e86490ac857310022f3e29ef3",
-        "patched": "68087f603fd995e33d2c6a052818775c26b6eab1085dd3f0460f06bb95ca5355"
+        "original": "d88ba6e5408360b311706cfade58f5214e8cd9d08d2e754052ebcbbe2cd5b604",
+        "patched": "206b4586faaf623199bbed92c549c9ecd060ff0f6a9a9bef6584034afb82320f"
       }
     },
     {
